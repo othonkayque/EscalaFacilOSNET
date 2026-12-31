@@ -186,10 +186,10 @@ tfoot td { font-weight: bold; background: #f3f4f6; }
 </div>
 
 <script>
-// Preencha com os dados do seu projeto Supabase (Project Settings > API)
+// Preencha com a URL e a Publishable key (sb_publishable_...) do seu projeto Supabase
 window.SUPABASE_CONFIG = {
   url: "https://lzybblxqxkckcjcjqqyw.supabase.co",
-  anonKey: "sb_publishable_0qpDA4TE69DfidyZOmaTWQ_igQ_rxAh",
+  anonKey: "SUA_PUBLISHABLE_KEY_DO_SUPABASE",
   table: "dados_json"
 };
 
@@ -204,7 +204,7 @@ const hasSupabaseConfig =
   window.SUPABASE_CONFIG &&
   window.SUPABASE_CONFIG.url &&
   window.SUPABASE_CONFIG.anonKey &&
-  !window.SUPABASE_CONFIG.anonKey.startsWith("SUA_CHAVE_");
+  !window.SUPABASE_CONFIG.anonKey.startsWith("SUA_PUBLISHABLE_KEY_");
 
 const supabaseClient = hasSupabaseConfig && window.supabase
   ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey)
@@ -240,9 +240,17 @@ function buildSnapshot() {
 
 function applySnapshot(dataObj) {
   if (!dataObj || typeof dataObj !== "object") return;
-  if (Array.isArray(dataObj.employees)) employees = dataObj.employees;
-  if (dataObj.schedulesByMonth && typeof dataObj.schedulesByMonth === "object") schedulesByMonth = dataObj.schedulesByMonth;
-  if (Array.isArray(dataObj.holidays)) holidays = dataObj.holidays;
+
+  if (Array.isArray(dataObj.employees) || (dataObj.schedulesByMonth && typeof dataObj.schedulesByMonth === "object")) {
+    if (Array.isArray(dataObj.employees)) employees = dataObj.employees;
+    if (dataObj.schedulesByMonth && typeof dataObj.schedulesByMonth === "object") schedulesByMonth = dataObj.schedulesByMonth;
+    if (Array.isArray(dataObj.holidays)) holidays = dataObj.holidays;
+  } else {
+    const monthVal = getMonthInputValue();
+    if (monthVal) {
+      applyWorkDaysMap(dataObj, monthVal, "merge");
+    }
+  }
 
   localStorage.setItem("escala_employees", JSON.stringify(employees));
   localStorage.setItem("escala_schedules_by_month", JSON.stringify(schedulesByMonth));
