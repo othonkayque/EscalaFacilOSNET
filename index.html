@@ -189,7 +189,7 @@ tfoot td { font-weight: bold; background: #f3f4f6; }
 // Preencha com a URL e a Publishable key (sb_publishable_...) do seu projeto Supabase
 window.SUPABASE_CONFIG = {
   url: "https://lzybblxqxkckcjcjqqyw.supabase.co",
-  anonKey: "SUA_PUBLISHABLE_KEY_DO_SUPABASE",
+  anonKey: "sb_publishable_0qpDA4TE69DfidyZOmaTWQ_igQ_rxAh",
   table: "dados_json"
 };
 
@@ -257,38 +257,88 @@ function applySnapshot(dataObj) {
   localStorage.setItem("escala_holidays", JSON.stringify(holidays));
 }
 
+
+
+
+
+
+
+
+function logConsole(level, message, details = null) {
+  const prefix = "[EscalaFacil][Supabase]";
+  if (details !== null && details !== undefined) {
+    console[level](prefix, message, details);
+  } else {
+    console[level](prefix, message);
+  }
+}
+
 async function saveToSupabase() {
-  if (!supabaseClient) return;
+  if (!supabaseClient) {
+    logConsole("warn", "Salvamento ignorado: cliente Supabase não configurado.");
+    return;
+  }
+
   const payload = buildSnapshot();
-  const { error } = await supabaseClient
+  logConsole("log", `Enviando dados para a tabela "${window.SUPABASE_CONFIG.table}"...`, {
+    employeesCount: employees.length,
+    monthsCount: Object.keys(schedulesByMonth).length,
+    holidaysCount: holidays.length
+  });
+
+  const { data, error } = await supabaseClient
     .from(window.SUPABASE_CONFIG.table)
-    .insert({ payload });
+    .insert({ payload })
+    .select("id, atualizado_em");
 
   if (error) {
-    console.error("Erro ao salvar no Supabase:", error);
+    logConsole("error", "Falha ao salvar no Supabase.", {
+      message: error.message,
+      code: error.code,
+      details: error.details,
+      hint: error.hint
+    });
     setSyncMessage(`Aviso: salvo localmente, mas houve erro ao enviar ao Supabase (${error.message})`);
   } else {
+    logConsole("log", "Dados salvos com sucesso no Supabase.", data);
     setSyncMessage("Sincronizado com o Supabase");
   }
 }
 
 async function loadFromSupabase() {
   if (!supabaseClient) {
+    logConsole("warn", "Consulta não iniciada: verifique url e anonKey em window.SUPABASE_CONFIG.");
     setSyncMessage("Configure url e anonKey em SUPABASE_CONFIG para sincronizar com o Supabase");
     return;
   }
 
+  logConsole("log", `Consultando tabela "${window.SUPABASE_CONFIG.table}" em ${window.SUPABASE_CONFIG.url}...`);
+
   const { data, error } = await supabaseClient
     .from(window.SUPABASE_CONFIG.table)
-    .select("payload, atualizado_em")
+    .select("id, payload, atualizado_em")
     .order("atualizado_em", { ascending: false })
     .limit(1);
 
   if (error) {
-    console.error("Erro ao ler do Supabase:", error);
+    logConsole("error", "Erro ao fazer a consulta no Supabase.", {
+      message: error.message,
+      code: error.code,
+      details: error.details,
+      hint: error.hint
+    });
     setSyncMessage(`Não foi possível ler o Supabase agora (${error.message})`);
     return;
   }
+
+  logConsole("log", "Consulta no Supabase concluída com sucesso.", {
+    rowsReturned: Array.isArray(data) ? data.length : 0,
+    latestRecord: Array.isArray(data) && data[0] ? {
+      id: data[0].id,
+      atualizado_em: data[0].atualizado_em,
+      hasPayload: Boolean(data[0].payload)
+    } : null
+  });
 
   if (Array.isArray(data) && data.length > 0 && data[0].payload) {
     applySnapshot(data[0].payload);
@@ -297,11 +347,23 @@ async function loadFromSupabase() {
       renderEmployeeList();
       renderHolidayList();
     }
+    logConsole("log", "Payload aplicado à interface com sucesso.", data[0].payload);
     setSyncMessage("Dados carregados do Supabase");
   } else {
+    logConsole("warn", "Consulta funcionou, mas nenhum registro com payload foi encontrado.");
     setSyncMessage("Nenhum JSON encontrado ainda na tabela do Supabase");
   }
 }
+
+
+
+
+
+
+
+
+
+
 
 function persist() {
   localStorage.setItem("escala_employees", JSON.stringify(employees));
