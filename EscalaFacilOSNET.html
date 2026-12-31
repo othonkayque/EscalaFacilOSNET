@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#111827">
+<title>Escala Fácil</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f3f4f6; color: #111827; }
+header { background: #111827; color: white; padding: 17px 15px; display: flex; justify-content: space-between; align-items: center; }
+header h1 { font-size: 20px; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+.admin-btn { background: #374151; color: white; border: none; border-radius: 8px; padding: 10px 13px; }
+.container { max-width: 1200px; margin: auto; padding: 15px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 17px; }
+.top h2 { font-size: 19px; }
+input, select, textarea { width: 100%; padding: 11px; border: 1px solid #ddd; border-radius: 8px; background: white; }
+textarea { min-height: 90px; resize: vertical; font-family: monospace; font-size: 12px; }
+.top input { width: auto; }
+.table-wrapper { overflow: auto; background: white; border-radius: 12px; border: 1px solid #e5e7eb; }
+table { border-collapse: separate; border-spacing: 0; font-size: 12px; white-space: nowrap; width: 100%; }
+th, td { padding: 9px 6px; text-align: center; border-bottom: 1px solid #eee; border-right: 1px solid #eee; min-width: 38px; }
+th { background: #f9fafb; color: #6b7280; }
+.name { position: sticky; left: 0; z-index: 2; background: white; min-width: 115px; text-align: left; font-weight: bold; }
+.name-btn { background: none; border: none; color: #111827; font-weight: bold; text-align: left; padding: 0; text-decoration: underline dotted #9ca3af; }
+th.name { background: #f9fafb; z-index: 3; }
+.count-col { font-weight: bold; min-width: 48px; background: #f9fafb; }
+.count-work { color: #15803d; }
+.count-off { color: #b91c1c; }
+tfoot td { font-weight: bold; background: #f3f4f6; }
+.cell { width: 23px; height: 23px; border-radius: 5px; margin: auto; }
+.work { background: #16a34a; }
+.off { background: #dc2626; }
+.sunday { background: #9ca3af; }
+.holiday { background: #2563eb; }
+.legend { display: flex; flex-wrap: wrap; gap: 9px; margin: 14px 0; }
+.legend span { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.dot { width: 13px; height: 13px; border-radius: 4px; }
+.dot.work { background: #16a34a; }
+.dot.off { background: #dc2626; }
+.dot.sunday { background: #9ca3af; }
+.dot.holiday { background: #2563eb; }
+.note { color: #6b7280; font-size: 12px; margin-top: 14px; line-height: 1.5; }
+.modal { display: none; position: fixed; inset: 0; background: #0009; z-index: 10; align-items: center; justify-content: center; padding: 14px; }
+.modal.show { display: flex; }
+.modal-content { background: white; width: 100%; max-width: 500px; max-height: 94vh; overflow-y: auto; padding: 19px; border-radius: 15px; }
+.modal-content h2 { margin-bottom: 15px; }
+.modal-content h3 { font-size: 15px; margin-bottom: 10px; }
+.modal-content input, .modal-content select, .modal-content textarea { margin: 7px 0 12px; }
+.section { border-top: 1px solid #eee; margin-top: 19px; padding-top: 16px; }
+.primary, .secondary { width: 100%; padding: 13px; border: none; border-radius: 9px; margin-top: 8px; }
+.primary { background: #111827; color: white; }
+.secondary { background: #e5e7eb; color: #111827; }
+.small { font-size: 12px; color: #6b7280; line-height: 1.5; }
+.employee { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #eee; padding: 12px 0; }
+.employee-actions { display: flex; gap: 5px; }
+.employee button { border: none; border-radius: 7px; padding: 8px; font-size: 11px; }
+.rename { background: #dbeafe; color: #1d4ed8; }
+.remove { background: #fee2e2; color: #b91c1c; }
+.days-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 13px 0; }
+.day-card { border-radius: 7px; min-width: 0; height: 43px; color: white; font-size: 11px; font-weight: bold; line-height: 1.25; padding: 2px; display: flex; align-items: center; justify-content: center; text-align: center; }
+.day-card.work { background: #16a34a; }
+.day-card.off { background: #dc2626; }
+.day-card.sunday { background: #9ca3af; }
+.day-card.holiday { background: #2563eb; }
+.holiday-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 13px; }
+.holiday-item button { background: #fee2e2; color: #b91c1c; border: none; border-radius: 6px; padding: 7px; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.stat-card { padding: 10px; border-radius: 8px; color: white; text-align: center; font-size: 12px; }
+.stat-card strong { display: block; font-size: 18px; }
+@media(max-width:500px) {
+  .container { padding: 12px; }
+  .top { align-items: flex-start; flex-direction: column; }
+  .top input { width: 100%; }
+  .modal-content { padding: 15px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📅 Escala Fácil</h1>
+  <button class="admin-btn" onclick="openLogin()">⚙ Admin</button>
+</header>
+
+<main class="container">
+  <div class="top">
+    <h2>Escala dos funcionários</h2>
+    <input type="month" id="month">
+  </div>
+
+  <div class="legend">
+    <span><i class="dot work"></i> Trabalho</span>
+    <span><i class="dot off"></i> Folga</span>
+    <span><i class="dot sunday"></i> Domingo</span>
+    <span><i class="dot holiday"></i> Feriado</span>
+  </div>
+
+  <div class="table-wrapper">
+    <table id="schedule"></table>
+  </div>
+
+  <p class="note">
+    Toque no nome de um funcionário para ver a escala mensal dele. Domingos e feriados não entram na contagem de trabalho ou folga.
+  </p>
+</main>
+
+<!-- INDIVIDUAL -->
+<div class="modal" id="individualModal">
+  <div class="modal-content">
+    <h2 id="indTitle">Funcionário</h2>
+    <p class="small" id="indMonth"></p>
+    <div class="stats-grid" id="indStats"></div>
+    <div class="days-grid" id="indGrid"></div>
+    <button class="secondary" onclick="closeModal('individualModal')">Fechar</button>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div class="modal" id="loginModal">
+  <div class="modal-content">
+    <h2>🔐 Administração</h2>
+    <p class="small">Digite sua senha.</p>
+    <input type="password" id="password" placeholder="Senha">
+    <button class="primary" onclick="login()">Entrar</button>
+    <button class="secondary" onclick="closeModal('loginModal')">Cancelar</button>
+    <p id="loginError" class="small"></p>
+  </div>
+</div>
+
+<!-- ADMINISTRAÇÃO -->
+<div class="modal" id="adminModal">
+  <div class="modal-content">
+    <h2>⚙ Administração</h2>
+
+    <div class="section">
+      <h3>📄 Importar JSON de dias de trabalho</h3>
+      <label class="small">Mês de destino</label>
+      <input type="month" id="jsonMonth">
+      <input type="file" id="jsonFile" accept=".json,application/json">
+      <textarea id="jsonText" placeholder='{"Authielis":[4,6,7,...]}'></textarea>
+      <select id="jsonMode">
+        <option value="merge">Atualizar / mesclar no mês selecionado</option>
+        <option value="replace">Substituir escala do mês selecionado</option>
+      </select>
+      <button class="primary" onclick="importJSON()">Importar JSON</button>
+      <p id="jsonStatus" class="small" style="margin-top:8px;"></p>
+    </div>
+
+    <div class="section">
+      <h3>📥 Importar planilha Excel (.xlsx)</h3>
+      <input type="file" id="excelFile" accept=".xlsx,.xls">
+      <select id="importMode">
+        <option value="replace">Substituir dados existentes</option>
+        <option value="merge">Atualizar / mesclar com existentes</option>
+      </select>
+      <button class="primary" onclick="importExcel()">Importar Excel</button>
+      <p id="importStatus" class="small" style="margin-top:8px;"></p>
+    </div>
+
+    <div class="section">
+      <h3>Adicionar funcionário</h3>
+      <input id="newName" placeholder="Nome do funcionário">
+      <button class="primary" onclick="addEmployee()">+ Adicionar funcionário</button>
+    </div>
+
+    <div class="section">
+      <h3>Funcionários cadastrados</h3>
+      <div id="employeeList"></div>
+    </div>
+
+    <div class="section">
+      <h3>📅 Feriados</h3>
+      <input type="date" id="holidayDate">
+      <button class="primary" onclick="toggleHoliday()">Marcar / desmarcar feriado</button>
+      <div id="holidayList"></div>
+    </div>
+
+    <button class="secondary" onclick="closeModal('adminModal')">Fechar administração</button>
+  </div>
+</div>
+
+<script>
+const ADMIN_PASSWORD = "010101";
+const STATE_NAMES = { work: "Trabalho", off: "Folga", sunday: "Domingo", holiday: "Feriado" };
+const MONTH_NAMES = {
+  janeiro: 1, fevereiro: 2, "março": 3, marco: 3, abril: 4, maio: 5, junho: 6,
+  julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12
+};
+
+function loadData(key, fallback) {
+  try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
+}
+
+let employees = loadData("escala_employees", []);
+let schedulesByMonth = loadData("escala_schedules_by_month", {});
+let holidays = loadData("escala_holidays", []);
+
+function isSunday(y, m, d) { return new Date(y, m - 1, d).getDay() === 0; }
+function dateKey(y, m, d) { return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
+function getDaysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+function getMonthInputValue() { return document.getElementById("month").value; }
+
+function persist() {
+  localStorage.setItem("escala_employees", JSON.stringify(employees));
+  localStorage.setItem("escala_schedules_by_month", JSON.stringify(schedulesByMonth));
+  localStorage.setItem("escala_holidays", JSON.stringify(holidays));
+}
+
+function openLogin() {
+  document.getElementById("loginModal").classList.add("show");
+  document.getElementById("password").value = "";
+  document.getElementById("loginError").textContent = "";
+}
+function login() {
+  if (document.getElementById("password").value === ADMIN_PASSWORD) {
+    closeModal("loginModal");
+    openAdmin();
+  } else {
+    document.getElementById("loginError").textContent = "Senha incorreta.";
+  }
+}
+function closeModal(id) { document.getElementById(id).classList.remove("show"); }
+
+function openAdmin() {
+  document.getElementById("adminModal").classList.add("show");
+  document.getElementById("importStatus").textContent = "";
+  document.getElementById("jsonStatus").textContent = "";
+  document.getElementById("jsonMonth").value = getMonthInputValue();
+  renderEmployeeList();
+  renderHolidayList();
+}
+
+function refreshAdmin() {
+  renderEmployeeList();
+  renderHolidayList();
+  renderSchedule();
+}
+
+document.getElementById("jsonFile").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { document.getElementById("jsonText").value = ev.target.result; };
+  reader.readAsText(file, "utf-8");
+});
+
+function applyWorkDaysMap(dataObj, monthVal, mode) {
+  const [y, m] = monthVal.split("-").map(Number);
+  const totalDays = getDaysInMonth(y, m);
+  if (mode === "replace") schedulesByMonth[monthVal] = {};
+  if (!schedulesByMonth[monthVal]) schedulesByMonth[monthVal] = {};
+
+  let count = 0;
+  Object.entries(dataObj).forEach(([rawName, workDays]) => {
+    const name = String(rawName || "").trim();
+    if (!name || !Array.isArray(workDays)) return;
+
+    let emp = employees.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!emp) {
+      emp = { id: Date.now() + Math.floor(Math.random() * 100000) + employees.length, name };
+      employees.push(emp);
+    }
+
+    const workSet = new Set(
+      workDays.map(n => parseInt(n, 10)).filter(d => !isNaN(d) && d >= 1 && d <= totalDays)
+    );
+
+    const days = Array(31).fill("off");
+    for (let d = 1; d <= totalDays; d++) {
+      if (workSet.has(d)) {
+        days[d - 1] = "work";
+      } else if (isSunday(y, m, d)) {
+        days[d - 1] = "sunday";
+      } else {
+        days[d - 1] = "off";
+      }
+    }
+
+    schedulesByMonth[monthVal][emp.name] = days;
+    count++;
+  });
+  return count;
+}
+
+function importJSON() {
+  const statusEl = document.getElementById("jsonStatus");
+  const monthVal = document.getElementById("jsonMonth").value || getMonthInputValue();
+  const mode = document.getElementById("jsonMode").value;
+  const rawText = document.getElementById("jsonText").value.trim();
+
+  if (!monthVal) { alert("Selecione o mês."); return; }
+  if (!rawText) { alert("Selecione um arquivo .json ou cole o JSON."); return; }
+
+  try {
+    const parsed = JSON.parse(rawText);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      statusEl.textContent = "JSON inválido: esperado objeto { \"Nome\": [dias] }.";
+      return;
+    }
+    const count = applyWorkDaysMap(parsed, monthVal, mode);
+    if (!count) {
+      statusEl.textContent = "Nenhum colaborador válido encontrado no JSON.";
+      return;
+    }
+    persist();
+    document.getElementById("month").value = monthVal;
+    refreshAdmin();
+    statusEl.textContent = `JSON aplicado em ${monthVal} para ${count} colaborador(es).`;
+  } catch {
+    statusEl.textContent = "Erro ao interpretar o JSON.";
+  }
+}
+
+function parseSheetMonth(sheetName) {
+  const clean = sheetName.toLowerCase().trim();
+  const yearMatch = clean.match(/20\d{2}/);
+  if (!yearMatch) return null;
+  for (const [name, num] of Object.entries(MONTH_NAMES)) {
+    if (clean.includes(name)) return `${yearMatch[0]}-${String(num).padStart(2, "0")}`;
+  }
+  return null;
+}
+
+function importExcel() {
+  const fileInput = document.getElementById("excelFile");
+  const statusEl = document.getElementById("importStatus");
+  const mode = document.getElementById("importMode").value;
+  if (!fileInput.files.length) { alert("Selecione um arquivo Excel (.xlsx)."); return; }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+      const newEmps = mode === "replace" ? [] : [...employees];
+      const newSchedules = mode === "replace" ? {} : JSON.parse(JSON.stringify(schedulesByMonth));
+      const newHols = mode === "replace" ? [] : [...holidays];
+      let firstMonth = null;
+      let importedRows = 0;
+
+      wb.SheetNames.forEach(sheetName => {
+        const monthVal = parseSheetMonth(sheetName);
+        if (!monthVal) return;
+        const [y, m] = monthVal.split("-").map(Number);
+        const totalDays = getDaysInMonth(y, m);
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
+
+        let headerIdx = -1;
+        for (let r = 0; r < rows.length; r++) {
+          const firstCell = String(rows[r][0] || "").toUpperCase();
+          if (firstCell.includes("COLABORADOR") || firstCell.includes("FUNCION")) {
+            headerIdx = r;
+            break;
+          }
+        }
+        if (headerIdx === -1) return;
+        if (!firstMonth) firstMonth = monthVal;
+        if (!newSchedules[monthVal]) newSchedules[monthVal] = {};
+
+        const dayCols = {};
+        for (let c = 1; c < rows[headerIdx].length; c++) {
+          const val = parseInt(rows[headerIdx][c], 10);
+          if (!isNaN(val) && val >= 1 && val <= totalDays) dayCols[val] = c;
+        }
+
+        for (let r = headerIdx + 2; r < rows.length; r++) {
+          const rawName = String(rows[r][0] || "").trim();
+          if (!rawName || rawName.toUpperCase().includes("EM TRABALHO") || rawName.toUpperCase().includes("TOTAL")) break;
+
+          let emp = newEmps.find(x => x.name.toLowerCase() === rawName.toLowerCase());
+          if (!emp) {
+            emp = { id: Date.now() + Math.floor(Math.random() * 100000) + newEmps.length, name: rawName };
+            newEmps.push(emp);
+          }
+
+          const days = Array(31).fill("off");
+          for (let d = 1; d <= totalDays; d++) {
+            const c = dayCols[d];
+            const cell = c !== undefined ? String(rows[r][c] || "").trim().toUpperCase() : "";
+            const key = dateKey(y, m, d);
+            if (cell === "H" || cell.startsWith("FER")) {
+              days[d - 1] = "holiday";
+              if (!isSunday(y, m, d) && !newHols.includes(key)) newHols.push(key);
+            } else if (cell === "T" || cell.startsWith("TRAB")) {
+              days[d - 1] = "work";
+            } else if (isSunday(y, m, d)) {
+              days[d - 1] = "sunday";
+            } else {
+              days[d - 1] = "off";
+            }
+          }
+
+          newSchedules[monthVal][emp.name] = days;
+          importedRows++;
+        }
+      });
+
+      if (!importedRows) {
+        statusEl.textContent = "Nenhum dado compatível encontrado.";
+        return;
+      }
+
+      employees = newEmps;
+      schedulesByMonth = newSchedules;
+      holidays = newHols;
+      persist();
+      if (firstMonth) document.getElementById("month").value = firstMonth;
+      refreshAdmin();
+      statusEl.textContent = `Importado! ${employees.length} funcionário(s) carregado(s).`;
+    } catch {
+      statusEl.textContent = "Erro ao ler o arquivo Excel.";
+    }
+  };
+  reader.readAsArrayBuffer(fileInput.files[0]);
+}
+
+function addEmployee() {
+  const input = document.getElementById("newName");
+  const name = input.value.trim();
+  if (!name) return alert("Digite o nome do funcionário.");
+  if (!employees.some(e => e.name.toLowerCase() === name.toLowerCase())) {
+    employees.push({ id: Date.now(), name });
+    persist();
+    refreshAdmin();
+  }
+  input.value = "";
+}
+
+function renameEmployee(id) {
+  const emp = employees.find(e => e.id === id);
+  if (!emp) return;
+  const oldName = emp.name;
+  const name = prompt("Digite o novo nome:", oldName);
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  emp.name = trimmed;
+  Object.keys(schedulesByMonth).forEach(mKey => {
+    if (schedulesByMonth[mKey][oldName]) {
+      schedulesByMonth[mKey][trimmed] = schedulesByMonth[mKey][oldName];
+      if (oldName !== trimmed) delete schedulesByMonth[mKey][oldName];
+    }
+  });
+  persist();
+  refreshAdmin();
+}
+
+function removeEmployee(id) {
+  const emp = employees.find(e => e.id === id);
+  if (!emp || !confirm(`Remover ${emp.name}?`)) return;
+  employees = employees.filter(e => e.id !== id);
+  Object.keys(schedulesByMonth).forEach(mKey => {
+    delete schedulesByMonth[mKey][emp.name];
+  });
+  persist();
+  refreshAdmin();
+}
+
+function renderEmployeeList() {
+  const list = document.getElementById("employeeList");
+  list.innerHTML = "";
+  if (!employees.length) {
+    list.innerHTML = `<p class="small">Nenhum funcionário cadastrado.</p>`;
+    return;
+  }
+  employees.forEach(emp => {
+    const div = document.createElement("div");
+    div.className = "employee";
+    div.innerHTML = `<strong>${escapeHTML(emp.name)}</strong><div class="employee-actions">
+      <button class="rename" onclick="renameEmployee(${emp.id})">Editar</button>
+      <button class="remove" onclick="removeEmployee(${emp.id})">Remover</button>
+    </div>`;
+    list.appendChild(div);
+  });
+}
+
+function toggleHoliday() {
+  const d = document.getElementById("holidayDate").value;
+  if (!d) return alert("Selecione uma data.");
+  if (holidays.includes(d)) holidays = holidays.filter(x => x !== d);
+  else holidays.push(d);
+  persist();
+  renderSchedule();
+  renderHolidayList();
+}
+
+function renderHolidayList() {
+  const list = document.getElementById("holidayList");
+  list.innerHTML = "";
+  [...holidays].sort().forEach(date => {
+    const [y, m, d] = date.split("-");
+    const div = document.createElement("div");
+    div.className = "holiday-item";
+    div.innerHTML = `<span>${d}/${m}/${y}</span><button onclick="holidays=holidays.filter(h=>h!=='${date}');persist();renderSchedule();renderHolidayList();">Remover</button>`;
+    list.appendChild(div);
+  });
+}
+
+function escapeHTML(v) {
+  return String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[c]);
+}
+
+function getDayState(empName, monthVal, y, m, d) {
+  const key = dateKey(y, m, d);
+  if (holidays.includes(key)) return "holiday";
+  const monthMap = schedulesByMonth[monthVal];
+  const days = monthMap && monthMap[empName];
+  if (days && days[d - 1]) return days[d - 1];
+  return isSunday(y, m, d) ? "sunday" : "off";
+}
+
+function openIndividual(empId) {
+  const emp = employees.find(e => e.id === empId);
+  if (!emp) return;
+  const val = getMonthInputValue();
+  const [y, m] = val.split("-").map(Number);
+  const total = getDaysInMonth(y, m);
+  let w = 0, o = 0, s = 0, h = 0;
+  let gridHtml = "";
+  for (let d = 1; d <= total; d++) {
+    const st = getDayState(emp.name, val, y, m, d);
+    if (st === "work") w++; else if (st === "off") o++; else if (st === "sunday") s++; else if (st === "holiday") h++;
+    gridHtml += `<div class="day-card ${st}" title="Dia ${d}: ${STATE_NAMES[st]}">${d}<br>${STATE_NAMES[st].slice(0,3)}</div>`;
+  }
+  document.getElementById("indTitle").textContent = emp.name;
+  document.getElementById("indMonth").textContent = `Mês: ${String(m).padStart(2, "0")}/${y}`;
+  document.getElementById("indStats").innerHTML = `
+    <div class="stat-card work"><strong>${w}</strong>Trabalho</div>
+    <div class="stat-card off"><strong>${o}</strong>Folga</div>
+    <div class="stat-card sunday"><strong>${s}</strong>Domingo</div>
+    <div class="stat-card holiday"><strong>${h}</strong>Feriado</div>`;
+  document.getElementById("indGrid").innerHTML = gridHtml;
+  document.getElementById("individualModal").classList.add("show");
+}
+
+function renderSchedule() {
+  const val = getMonthInputValue();
+  if (!val) return;
+  const [y, m] = val.split("-").map(Number);
+  const total = getDaysInMonth(y, m);
+  const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+  let html = `<thead><tr><th class="name">Funcionário</th>`;
+  for (let d = 1; d <= total; d++) {
+    const wd = new Date(y, m - 1, d).getDay();
+    html += `<th>${weekdays[wd]}<br>${d}</th>`;
+  }
+  html += `<th class="count-col">Trab.</th><th class="count-col">Folga</th></tr></thead><tbody>`;
+
+  let grandWork = 0, grandOff = 0;
+  employees.forEach(emp => {
+    let ew = 0, eo = 0;
+    html += `<tr><td class="name"><button class="name-btn" onclick="openIndividual(${emp.id})">${escapeHTML(emp.name)}</button></td>`;
+    for (let d = 1; d <= total; d++) {
+      const st = getDayState(emp.name, val, y, m, d);
+      if (st === "work") ew++;
+      else if (st === "off") eo++;
+      html += `<td><div class="cell ${st}" title="${STATE_NAMES[st]}"></div></td>`;
+    }
+    grandWork += ew;
+    grandOff += eo;
+    html += `<td class="count-col count-work">${ew}</td><td class="count-col count-off">${eo}</td></tr>`;
+  });
+
+  html += `</tbody><tfoot><tr><td class="name">Total Geral</td><td colspan="${total}"></td><td class="count-col count-work">${grandWork}</td><td class="count-col count-off">${grandOff}</td></tr></tfoot>`;
+  document.getElementById("schedule").innerHTML = html;
+}
+
+const now = new Date();
+const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+document.getElementById("month").value = currentMonth;
+document.getElementById("jsonMonth").value = currentMonth;
+document.getElementById("month").addEventListener("change", renderSchedule);
+renderSchedule();
+</script>
+</body>
+</html>
