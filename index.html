@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#111827">
 <title>Escala Fácil</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: Arial, sans-serif; background: #f3f4f6; color: #111827; }
@@ -104,7 +105,7 @@ tfoot td { font-weight: bold; background: #f3f4f6; }
     <table id="schedule"></table>
   </div>
 
-  <p class="note">
+  <p class="note" id="syncStatus">
     Toque no nome de um funcionário para ver a escala mensal dele. Domingos e feriados não entram na contagem de trabalho ou folga.
   </p>
 </main>
@@ -185,12 +186,29 @@ tfoot td { font-weight: bold; background: #f3f4f6; }
 </div>
 
 <script>
+// Preencha com os dados do seu projeto Supabase (Project Settings > API)
+window.SUPABASE_CONFIG = {
+  url: "https://lzybblxqxkckcjcjqqyw.supabase.co",
+  anonKey: "sb_publishable_0qpDA4TE69DfidyZOmaTWQ_igQ_rxAh",
+  table: "dados_json"
+};
+
 const ADMIN_PASSWORD = "010101";
 const STATE_NAMES = { work: "Trabalho", off: "Folga", sunday: "Domingo", holiday: "Feriado" };
 const MONTH_NAMES = {
   janeiro: 1, fevereiro: 2, "março": 3, marco: 3, abril: 4, maio: 5, junho: 6,
   julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12
 };
+
+const hasSupabaseConfig =
+  window.SUPABASE_CONFIG &&
+  window.SUPABASE_CONFIG.url &&
+  window.SUPABASE_CONFIG.anonKey &&
+  !window.SUPABASE_CONFIG.anonKey.startsWith("SUA_CHAVE_");
+
+const supabaseClient = hasSupabaseConfig && window.supabase
+  ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey)
+  : null;
 
 function loadData(key, fallback) {
   try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
@@ -205,10 +223,83 @@ function dateKey(y, m, d) { return `${y}-${String(m).padStart(2, "0")}-${String(
 function getDaysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
 function getMonthInputValue() { return document.getElementById("month").value; }
 
+function setSyncMessage(msg) {
+  const el = document.getElementById("syncStatus");
+  if (el) {
+    el.textContent = `Toque no nome de um funcionário para ver a escala mensal dele. Domingos e feriados não entram na contagem de trabalho ou folga. (${msg})`;
+  }
+}
+
+function buildSnapshot() {
+  return {
+    employees,
+    schedulesByMonth,
+    holidays
+  };
+}
+
+function applySnapshot(dataObj) {
+  if (!dataObj || typeof dataObj !== "object") return;
+  if (Array.isArray(dataObj.employees)) employees = dataObj.employees;
+  if (dataObj.schedulesByMonth && typeof dataObj.schedulesByMonth === "object") schedulesByMonth = dataObj.schedulesByMonth;
+  if (Array.isArray(dataObj.holidays)) holidays = dataObj.holidays;
+
+  localStorage.setItem("escala_employees", JSON.stringify(employees));
+  localStorage.setItem("escala_schedules_by_month", JSON.stringify(schedulesByMonth));
+  localStorage.setItem("escala_holidays", JSON.stringify(holidays));
+}
+
+async function saveToSupabase() {
+  if (!supabaseClient) return;
+  const payload = buildSnapshot();
+  const { error } = await supabaseClient
+    .from(window.SUPABASE_CONFIG.table)
+    .insert({ payload });
+
+  if (error) {
+    console.error("Erro ao salvar no Supabase:", error);
+    setSyncMessage(`Aviso: salvo localmente, mas houve erro ao enviar ao Supabase (${error.message})`);
+  } else {
+    setSyncMessage("Sincronizado com o Supabase");
+  }
+}
+
+async function loadFromSupabase() {
+  if (!supabaseClient) {
+    setSyncMessage("Configure url e anonKey em SUPABASE_CONFIG para sincronizar com o Supabase");
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from(window.SUPABASE_CONFIG.table)
+    .select("payload, atualizado_em")
+    .order("atualizado_em", { ascending: false })
+    .limit(1);
+
+  if (error) {
+    console.error("Erro ao ler do Supabase:", error);
+    setSyncMessage(`Não foi possível ler o Supabase agora (${error.message})`);
+    return;
+  }
+
+  if (Array.isArray(data) && data.length > 0 && data[0].payload) {
+    applySnapshot(data[0].payload);
+    renderSchedule();
+    if (document.getElementById("adminModal").classList.contains("show")) {
+      renderEmployeeList();
+      renderHolidayList();
+    }
+    setSyncMessage("Dados carregados do Supabase");
+  } else {
+    setSyncMessage("Nenhum JSON encontrado ainda na tabela do Supabase");
+  }
+}
+
 function persist() {
   localStorage.setItem("escala_employees", JSON.stringify(employees));
   localStorage.setItem("escala_schedules_by_month", JSON.stringify(schedulesByMonth));
   localStorage.setItem("escala_holidays", JSON.stringify(holidays));
+  saveToSupabase();
 }
 
 function openLogin() {
@@ -575,6 +666,7 @@ document.getElementById("month").value = currentMonth;
 document.getElementById("jsonMonth").value = currentMonth;
 document.getElementById("month").addEventListener("change", renderSchedule);
 renderSchedule();
+loadFromSupabase();
 </script>
 </body>
 </html>
